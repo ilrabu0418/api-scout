@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.jsonl
+*.har
+capture*
+shot*.png
+.DS_Store

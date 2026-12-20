@@ -1,0 +1,6 @@
+api-scout
+
+scripts/policy.py 와 scripts/defend.py 는 Hycli (https://github.com/Hybirdss/Hycli, Apache License 2.0)의
+src/src/policy.rs 와 src/src/defend.rs 를 파이썬으로 옮기고 고친 것입니다.
+원본의 저작권은 Hycli 저작자에게 있으며, Apache License 2.0 의 조건에 따라 사용합니다.
+라이선스 전문: https://www.apache.org/licenses/LICENSE-2.0
