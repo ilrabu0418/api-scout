@@ -1,4 +1,7 @@
 api-scout
+Copyright 2026 ilrabu0418
+
+이 저장소는 Apache License 2.0 으로 배포합니다. 전문은 LICENSE 파일에 있습니다.
 
 scripts/policy.py 와 scripts/defend.py 는 Hycli (https://github.com/Hybirdss/Hycli, Apache License 2.0)의
 src/src/policy.rs 와 src/src/defend.rs 를 파이썬으로 옮기고 고친 것입니다.

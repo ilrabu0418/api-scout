@@ -80,3 +80,7 @@ api-scout/
     policy.py         읽기/쓰기 판정
     defend.py         차단 응답 분류
 ```
+
+## 라이선스
+
+Apache License 2.0 입니다. 전문은 `LICENSE`, 가져온 코드의 출처는 `NOTICE` 에 있습니다.
