@@ -642,13 +642,14 @@ def run_action(context, rec, cmd, outdir, opts):
         return {"ok": True, "step": rec.step, "total_recorded": rec.count, "requests": rows[-200:]}
 
     if a == "call":
-        return call(context, cmd)
+        return call(context, cmd, p)
 
     return {"ok": False, "error": f"없는 동작입니다: {a}"}
 
 
-def call(context, cmd):
-    """로그인된 브라우저의 쿠키로 요청을 한 번 보낸다. 페이지를 거치지 않아 CORS 제약이 없다."""
+def call(context, cmd, page=None):
+    """로그인된 브라우저의 쿠키로 요청을 한 번 보낸다. 페이지를 거치지 않아 CORS 제약이 없다.
+    cmd["in_page"] 이면 열린 탭 안에서 fetch 한다(같은 호스트만)."""
     val = cmd.get("value") or ""
     sets = cmd.get("set") or []
     if "#" in val and not val.startswith("http"):
@@ -671,13 +672,35 @@ def call(context, cmd):
         if (method != "GET" or lib.request_effect(method, url, {}, b"") != "read") and not cmd.get("yes"):
             return {"ok": False, "needs_confirmation": True,
                     "error": "보내지 않았습니다. 읽기로 확인되지 않은 요청입니다. 사용자 승인 뒤 --yes 를 붙이세요."}
-    r = context.request.fetch(url, method=method, headers=headers or None, data=raw or None,
-                              timeout=30000, fail_on_status_code=False)
-    body = r.body()
-    text = body.decode("utf-8", "replace")
+    if cmd.get("in_page"):
+        # 열려 있는 탭 안에서 fetch 한다. 봇 차단(Akamai 등)이 페이지 밖 요청을 403 으로 막는 사이트용.
+        # 같은 호스트의 페이지가 열려 있어야 하고, cookie·user-agent 같은 헤더는 브라우저가 정한 값이 나간다.
+        if page is None:
+            return {"ok": False, "error": "열린 탭이 없습니다."}
+        try:
+            out = page.evaluate(
+                """async ([url, method, headers, body]) => {
+                    const r = await fetch(url, {method, headers, body: body == null ? undefined : body,
+                                                credentials: 'include'});
+                    return {status: r.status, type: r.headers.get('content-type') || '', text: await r.text()};
+                }""",
+                [url, method, headers or {}, raw.decode("utf-8", "replace") if raw else None])
+        except Exception as e:
+            return {"ok": False, "error": "탭 안 fetch 실패(다른 호스트면 먼저 그 호스트의 페이지로 goto): "
+                                          + str(e)[:200]}
+        status, ctype, text = out["status"], out["type"], out["text"]
+        body = text.encode("utf-8")
+    else:
+        r = context.request.fetch(url, method=method, headers=headers or None, data=raw or None,
+                                  timeout=30000, fail_on_status_code=False)
+        status, ctype = r.status, r.headers.get("content-type", "")
+        body = r.body()
+        text = body.decode("utf-8", "replace")
     obj = lib.json_or_none(text)
-    res = {"ok": r.status < 400, "status": r.status, "type": r.headers.get("content-type", ""),
+    res = {"ok": status < 400, "status": status, "type": ctype,
            "size": len(body), "top_keys": lib.top_keys(obj), "preview": text[:int(cmd.get("limit", 1500))]}
+    if status == 403 and not cmd.get("in_page"):
+        res["hint"] = "브라우저 화면에서는 되는 요청이면 --in-page 를 붙여 탭 안에서 보내 보세요."
     if dropped:
         res["omitted_secret_headers"] = dropped
     if cmd.get("save"):
@@ -804,6 +827,8 @@ def send(args):
     # 상대 경로는 명령을 친 쪽의 작업 폴더 기준으로 풀어서 보낸다 (serve 의 폴더와 다를 수 있다)
     if cmd.get("save"):
         cmd["save"] = os.path.abspath(cmd["save"])
+    if args.in_page:
+        cmd["in_page"] = True
     if args.action in ("shot", "screenshot") and cmd.get("value"):
         cmd["value"] = os.path.abspath(cmd["value"])
     if args.action in ("upload", "pick") and cmd.get("value"):
@@ -891,6 +916,8 @@ def main():
     d.add_argument("--method", help="call 에 URL 을 직접 줄 때의 메서드")
     d.add_argument("--save", help="call: 응답 본문을 이 파일에 저장")
     d.add_argument("--dir", help="call: 카탈로그 폴더")
+    d.add_argument("--in-page", action="store_true",
+                   help="call: 열린 탭 안에서 fetch 로 보낸다 (페이지 밖 요청이 403 으로 막히는 사이트)")
     d.add_argument("--full", action="store_true", help="shot: 페이지 전체")
     d.add_argument("--force", action="store_true", help="click/pick: 가려진 요소도 누른다")
     d.add_argument("--yes", action="store_true", help="쓰기 가능성이 있는 동작을 실행한다. 사용자 승인 뒤에만 쓴다.")

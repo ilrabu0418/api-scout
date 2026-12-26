@@ -76,7 +76,7 @@ pip install playwright curl_cffi      # curl_cffi 는 없어도 동작한다(재
 | `do pages` / `tab --index n` / `tab --val close` | 탭·팝업 목록, 조작할 탭 바꾸기. 새 탭이 열리면 그 탭이 대상이 된다 |
 | `do mark --val 이름` | 지금부터의 요청에 이 이름을 붙인다 |
 | `do net [--since n\|all] [--all]` | 동작 뒤에 나간 API 요청 |
-| `do call --val "host#id"` 또는 `--val URL` | 로그인된 브라우저의 쿠키로 요청을 한 번 보낸다 |
+| `do call --val "host#id"` 또는 `--val URL` | 로그인된 브라우저의 쿠키로 요청을 한 번 보낸다. `--in-page` 를 붙이면 열린 탭 안에서 fetch 로 보낸다(같은 호스트의 페이지가 열려 있어야 한다) |
 | `do cookies [--val URL]` | 쿠키 이름 목록(값은 내보내지 않는다) |
 | `do addcookies --val -` (표준 입력) 또는 `--val 파일` | 다른 곳에 보관 중인 로그인 쿠키(JSON 배열)를 메모리로 넣는다. `--profile` 없이 띄웠다면 종료할 때 함께 사라진다. 세션을 한 곳에서만 관리하는 환경에서 쓴다 |
 | `analyze.py F` `--steps` `--grep` `--show N` `--host` `--all` `--json` | 캡처 분석. 크롬 F12 에서 내보낸 `.har` 도 읽는다 |
@@ -108,6 +108,7 @@ pip install playwright curl_cffi      # curl_cffi 는 없어도 동작한다(재
 | 요청이 너무 많다 | `--host` 로 좁히고, `mark` 를 찍은 뒤 동작 하나만 하고 `net` 을 본다 |
 | GraphQL 이라 주소가 전부 같다 | `--show` 로 본문의 `operationName` 을 보고 `--grep` 에 그 이름을 넣는다 |
 | 쿠키를 넣어 재호출해도 401·403 | CSRF 토큰이나 서명 헤더가 요청마다 바뀌는 경우다. `--show --secrets` 로 헤더를 보고, 값이 어느 응답에서 왔는지 `--grep` 으로 찾는다. 안 되면 `do call` 로 브라우저 안에서 호출한다 |
+| 화면에서는 되는데 `do call`·`replay.py`·`verify` 가 전부 403 | 봇 차단(Akamai 등)이 페이지 밖 요청을 막는 사이트다(쿠팡이 이렇다). 그 사이트 페이지를 연 채 `do call --in-page` 로 보낸다. 여러 건을 모을 때는 2초 안팎 간격을 두고, 수십 건 뒤 403 으로 바뀌면 속도 제한이므로 멈추고 쉰다 |
 | `goto` 결과에 `blocked` 가 있다 | 창을 띄운 상태에서 사용자가 한 번 통과하면 같은 프로필로는 계속 열린다. 프로필을 새로 만들지 않는다 |
 | 업로드 요청을 재현하려 한다 | `--show` 로 파트 구성(파일 파트와 글자 파트)을 확인한다. 글자 파트 하나만 빠져도 400·408 이 난다. 5MB 를 넘는 본문은 크기만 기록되고, 큰 바이너리 파일은 내용이 빠질 수 있다 |
 | 팝업·새 탭의 첫 요청이 없다 | 탭이 열린 직후의 요청은 기록이 시작되기 전에 나갈 수 있다. 그 탭에서 `goto` 로 같은 주소를 다시 연다 |
@@ -149,6 +150,8 @@ pip install playwright curl_cffi      # curl_cffi 는 없어도 동작한다(재
 | 브라우저를 못 찾는다 | 설치 경로가 목록에 없다 | `chrome.py` 의 `chrome_path` |
 
 ## 변경 기록
+
+- 2026-12-27 `do call --in-page` 추가(열린 탭 안 fetch). 쿠팡 리뷰 API 가 `do call`·`replay`·`verify` 에는 403, 탭 안 fetch 에는 200 이어서 넣었다. httpbin 으로 동작 확인, 쿠팡에서는 앞선 약 60회 호출 뒤 403 이 나와 이 옵션으로는 200 을 확인하지 못했다(같은 주소를 `do eval` fetch 로는 53건 받음). `do call` 이 403 이면 `--in-page` 안내가 나온다.
 
 - 2026-12-20 네이버 통계 호출(veta·nlog·tivan)과 `/_next/data/` 를 잡음에 추가, fetch 로 미리 받는 css·js 를 API 목록에서 제외, 카탈로그 `verify` 의 쿼리 조립 오류 수정.
 - 2026-12-20 `do addcookies` 추가, insane-search·superpowers 와 함께 쓰는 단계 정리.
